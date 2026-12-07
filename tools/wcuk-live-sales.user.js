@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         WCUK live sales for Today's Push
 // @namespace    https://whiskyclubuk.com/
-// @version      2.1
+// @version      2.2
 // @updateURL    https://raw.githubusercontent.com/WhiskyClubUK/wcuk-email-art/claude/project-thread-pypykz/tools/wcuk-live-sales.user.js
 // @downloadURL  https://raw.githubusercontent.com/WhiskyClubUK/wcuk-email-art/claude/project-thread-pypykz/tools/wcuk-live-sales.user.js
 // @description  Every 60 seconds, reads Rafflex Analytics (from a pinned Analytics tab) and today's completed orders with your own sign-in and shows the totals on the Marketing Desk and HQ pages. On the Marketing Analytics and HQ pages it also reads past orders, a page at a time, and hands over each day's totals by hour and source. Reads only date, source and total; nothing about customers leaves the orders list.
@@ -214,7 +214,9 @@
   async function getPage(page) {
     for (var tries = 0; tries < 4; tries++) {
       try {
-        var res = await get('/admin/orders?per_page=50&page=' + page);
+        // activeTab=all: since late Nov Rafflex's orders list opens on its "Today" tab, so without it the walk
+        // ran out of rows on today and never reached a finished day.
+        var res = await get('/admin/orders?activeTab=all&per_page=50&page=' + page);
         if (res.status === 200) return res;
         if (res.status === 401 || res.status === 403) return null;
       } catch (e) {}
