@@ -239,13 +239,15 @@
       if (!res) { post({ type: 'wcuk-history', state: 'stopped', why: 'Rafflex did not answer. Check you are signed in, then reload this page.', page: page }); break; }
       var doc = parse(res.responseText || ''), tb = doc.querySelector('table');
       if (!tb || !tb.tBodies[0]) { post({ type: 'wcuk-history', state: page === 1 ? 'signed_out' : 'done', page: page }); break; }
-      var rows = [].slice.call(tb.tBodies[0].rows).filter(function (r) { return /^\d+$/.test(cell(r, 0)); });
+      // Columns by heading (Order, Customer, Paid, Source, Status since Oct), dates from each row's <time>.
+      var col = columns(tb);
+      var rows = [].slice.call(tb.tBodies[0].rows).filter(function (r) { return !isNaN(when(r, col)); });
       if (!rows.length) { if (cur && !firstDay && !done[cur.date]) post({ type: 'wcuk-history-day', day: finish(cur) }); post({ type: 'wcuk-history', state: 'done', page: page }); break; }
       // After a resume, landing past the saved frontier would leave a gap: step back and look again.
-      if (resumed && !cur && page > 1 && isoDay(new Date(cell(rows[0], 5))) < saved.oldest) { page = Math.max(1, page - 100); await sleep(1000); continue; }
+      if (resumed && !cur && page > 1 && isoDay(when(rows[0], col)) < saved.oldest) { page = Math.max(1, page - 100); await sleep(1000); continue; }
       var stop = false;
       for (var i = 0; i < rows.length; i++) {
-        var r = rows[i], dt = new Date(cell(r, 5)); if (isNaN(dt)) continue;
+        var r = rows[i], dt = when(r, col); if (isNaN(dt)) continue;
         var d = isoDay(dt);
         if (!cur || d !== cur.date) {
           if (cur) {
@@ -257,8 +259,8 @@
           if (d < since) { stop = true; break; }
           cur = blankDay(d);
         }
-        if (!/complete/i.test(cell(r, 4))) continue;
-        var src = (cell(r, 2) || 'unknown').toLowerCase(), total = money(cell(r, 3)), h = dt.getHours();
+        if (!/complete/i.test(cell(r, col.status))) continue;
+        var src = (cell(r, col.source).split(' ')[0] || 'unknown').toLowerCase(), total = money(cell(r, col.paid)), h = dt.getHours();
         var s = cur.by_source[src] = cur.by_source[src] || { orders: 0, revenue: 0 };
         if (total > 0) { cur.orders++; s.orders++; cur.o[h]++; } else cur.zero_orders++;
         cur.revenue += total; s.revenue += total; cur.r[h] += total;
